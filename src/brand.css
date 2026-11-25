@@ -1,0 +1,83 @@
+:root {
+  --fondo: #111416;
+  --panel: #181c1e;
+  --dorado: #e8b65b;
+  --dorado-hover: #f1c875;
+  --texto-boton: #21190e;
+  --crema: #f4ead8;
+  --crema-suave: #cfc4b2;
+  --borde: rgb(232 182 91 / 0.6);
+  --foco: #fff4dc;
+  --sombra: 0 2px 5px rgb(0 0 0 / 0.2);
+  --radio-boton: 20px;
+  --radio-panel: 18px;
+}
+
+@font-face {
+  font-family: Montserrat;
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/montserrat-latin-400-normal.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: Montserrat;
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('/fonts/montserrat-latin-500-normal.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: Montserrat;
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('/fonts/montserrat-latin-600-normal.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: Montserrat;
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('/fonts/montserrat-latin-700-normal.woff2') format('woff2');
+}
+
+html,
+body,
+button,
+input,
+textarea,
+select {
+  font-family: 'Montserrat', sans-serif;
+}
+
+button,
+input,
+textarea,
+select,
+a {
+  outline-color: var(--foco);
+}
+
+:focus-visible {
+  outline: 2px solid var(--foco);
+  outline-offset: 2px;
+}
+
+.brand-logo-shell {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}

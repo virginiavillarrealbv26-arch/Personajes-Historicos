@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
-  QrCode, User, Play, Volume2, Square, Star, MessageSquare, ArrowUp, ArrowDown,
+  QrCode, User, Play, Volume2, Square, Star, ArrowUp, ArrowDown,
   Award, Shield, Edit3, Plus, Trash2, Eye, EyeOff, CheckCircle2, ChevronLeft,
   Download, Tag, Upload, Sparkles, Users, Video, LogOut
 } from 'lucide-react';
@@ -9,11 +9,23 @@ import JSZip from 'jszip';
 import PERSONAJES_INICIALES from './data/personajesIniciales.js';
 import getAvatarFallback from './utils/getAvatarFallback.js';
 
+// Une el contenido guardado con los retratos oficiales actuales.
+const vincularRetratosIniciales = (guardados) => {
+  if (!Array.isArray(guardados)) return PERSONAJES_INICIALES;
+
+  return PERSONAJES_INICIALES.map((personajeInicial) => {
+    const personajeGuardado = guardados.find((item) => item.id === personajeInicial.id);
+    return personajeGuardado
+      ? { ...personajeGuardado, foto: personajeInicial.foto }
+      : personajeInicial;
+  });
+};
+
 export default function App() {
   // Estados persistentes
   const [personajes, setPersonajes] = useState(() => {
     const saved = localStorage.getItem('bv_personajes_v1');
-    return saved ? JSON.parse(saved) : PERSONAJES_INICIALES;
+    return saved ? vincularRetratosIniciales(JSON.parse(saved)) : PERSONAJES_INICIALES;
   });
 
   const [interacciones, setInteracciones] = useState(() => {
@@ -179,6 +191,19 @@ export default function App() {
     if (!visitante.trim()) return;
     setEscenaIntro(0);
     setPantalla('video');
+  };
+
+  const volverAlInicio = () => {
+    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    setHablando(false);
+    setVisitante('');
+    setPersonajeActivoId(null);
+    setEscenaIntro(0);
+    setComentario('');
+    setPalabrasSeleccionadas([]);
+    setCalificacion(5);
+    setPantalla('qr');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const abrirDetallePersonaje = (id) => {
@@ -612,19 +637,31 @@ export default function App() {
       <div className="min-h-screen bg-stone-100 text-stone-900 pb-12">
         <header className="sticky top-0 z-20 border-b border-white/10 bg-[#14263d] text-sky-50 shadow-[0_8px_24px_rgba(20,38,61,0.2)]">
         <div className="mx-auto grid max-w-6xl grid-cols-2 items-center gap-x-3 gap-y-2 px-4 py-3 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_auto] sm:gap-5 sm:px-6">
-          <div className="flex h-14 w-full items-center justify-center rounded-xl bg-white px-3 py-2 shadow-md ring-1 ring-black/5 sm:h-[4.5rem] sm:max-w-56 sm:justify-self-end">
-            <img src="/logos/Logo Municipio.png" alt="Municipalidad de Bella Vista" className="max-h-full max-w-full object-contain" />
+          <div className="brand-logo-shell flex h-14 w-full items-center justify-center px-2 py-1 sm:h-[4.5rem] sm:max-w-56 sm:justify-self-end">
+            <img src="/logos/escudo-municipalidad.webp" alt="Municipalidad de Bella Vista" className="max-h-full max-w-full object-contain" />
           </div>
-          <div className="flex h-14 w-full items-center justify-center rounded-xl bg-white px-3 py-2 shadow-md ring-1 ring-black/5 sm:col-start-3 sm:row-start-1 sm:h-[4.5rem] sm:max-w-56">
-            <img src="/logos/CETEM (1).png" alt="CETEM · Centro de Educación Tecnológica Municipal" className="max-h-full max-w-full object-contain" />
+          <div className="brand-logo-shell flex h-14 w-full items-center justify-center px-2 py-1 sm:col-start-3 sm:row-start-1 sm:h-[4.5rem] sm:max-w-56">
+            <img src="/logos/cetem-claro.webp" alt="CETEM · Centro de Educación Tecnológica Municipal" className="max-h-full max-w-full object-contain" />
           </div>
           <div className="col-span-2 text-center sm:col-span-1 sm:col-start-2 sm:row-start-1 sm:min-w-64">
             <span className="block font-serif text-sm font-bold uppercase leading-tight tracking-[0.14em] sm:text-base">Memoria de Bella Vista</span>
             <span className="mt-1 block text-[10px] text-sky-200/85 sm:text-xs">{visitante ? `Visitante: ${visitante}` : 'Muestra histórica interactiva'}</span>
           </div>
-          <button onClick={() => { setRolGestion(null); setUsuarioActualId(null); setTabAdmin('personajes'); setEditandoPersonaje(null); }} className="col-span-2 inline-flex items-center justify-center gap-2 justify-self-center rounded-xl border border-white/15 bg-white/10 px-4 py-2 text-xs text-sky-100 transition hover:bg-white/20 sm:col-span-1 sm:col-start-4 sm:row-start-1 sm:justify-self-end" title="Cerrar sesión">
-            <LogOut className="h-4 w-4 text-sky-300" /><span>Cerrar sesión</span>
-          </button>
+          <div className="col-span-2 flex items-center justify-center gap-2 sm:col-span-1 sm:col-start-4 sm:row-start-1 sm:justify-self-end">
+            {pantalla !== 'qr' && (
+              <button onClick={volverAlInicio} className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-sky-300/30 bg-sky-300/15 px-3 py-2 text-xs font-semibold text-sky-100 transition hover:bg-sky-300/25" title="Volver al inicio del recorrido">
+                <ChevronLeft className="h-4 w-4 text-sky-300" /><span className="hidden md:inline">Inicio</span>
+              </button>
+            )}
+            {pantalla !== 'qr' && pantalla !== 'registro' && pantalla !== 'video' && (
+              <button onClick={() => { setEscenaIntro(0); setPantalla('video'); }} className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-sky-300/30 bg-sky-300/15 px-3 py-2 text-xs font-semibold text-sky-100 transition hover:bg-sky-300/25" title="Volver a ver el video introductorio">
+                <Play className="h-4 w-4 text-sky-300" /><span className="hidden md:inline">Introducción</span>
+              </button>
+            )}
+            <button onClick={() => setMostrarLoginModal(true)} className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-xs text-sky-100 transition hover:bg-white/20" title="Gestión">
+              <Shield className="h-4 w-4 text-sky-400" /><span className="hidden sm:inline">Gestión</span>
+            </button>
+          </div>
         </div>
       </header>
         <section className="mx-auto mt-7 max-w-5xl px-4 sm:px-6">
@@ -726,7 +763,7 @@ export default function App() {
           {tabAdmin === 'personajes' && (
             <div className="mt-6">
               <div className="flex justify-between items-center mb-4">
-                <h2 className="text-xl font-bold text-stone-800">
+                <h2 className="text-xl font-bold text-stone-900">
                   Perfiles Históricos de Bella Vista
                 </h2>
                 <button
@@ -1230,20 +1267,25 @@ export default function App() {
       {/* BARRA SUPERIOR */}
       <header className="sticky top-0 z-20 border-b border-white/10 bg-[#14263d] text-sky-50 shadow-[0_8px_24px_rgba(20,38,61,0.2)]">
         <div className="mx-auto grid max-w-6xl grid-cols-2 items-center gap-x-3 gap-y-2 px-4 py-3 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_auto] sm:gap-5 sm:px-6">
-          <div className="flex h-14 w-full items-center justify-center rounded-xl bg-white px-3 py-2 shadow-md ring-1 ring-black/5 sm:h-[4.5rem] sm:max-w-56 sm:justify-self-end">
-            <img src="/logos/Logo Municipio.png" alt="Municipalidad de Bella Vista" className="max-h-full max-w-full object-contain" />
+          <div className="brand-logo-shell flex h-14 w-full items-center justify-center px-2 py-1 sm:h-[4.5rem] sm:max-w-56 sm:justify-self-end">
+            <img src="/logos/escudo-municipalidad.webp" alt="Municipalidad de Bella Vista" className="max-h-full max-w-full object-contain" />
           </div>
-          <div className="flex h-14 w-full items-center justify-center rounded-xl bg-white px-3 py-2 shadow-md ring-1 ring-black/5 sm:col-start-3 sm:row-start-1 sm:h-[4.5rem] sm:max-w-56">
-            <img src="/logos/CETEM (1).png" alt="CETEM · Centro de Educación Tecnológica Municipal" className="max-h-full max-w-full object-contain" />
+          <div className="brand-logo-shell flex h-14 w-full items-center justify-center px-2 py-1 sm:col-start-3 sm:row-start-1 sm:h-[4.5rem] sm:max-w-56">
+            <img src="/logos/cetem-claro.webp" alt="CETEM · Centro de Educación Tecnológica Municipal" className="max-h-full max-w-full object-contain" />
           </div>
           <div className="col-span-2 text-center sm:col-span-1 sm:col-start-2 sm:row-start-1 sm:min-w-64">
             <span className="block font-serif text-sm font-bold uppercase leading-tight tracking-[0.14em] sm:text-base">Memoria de Bella Vista</span>
             <span className="mt-1 block text-[10px] text-sky-200/85 sm:text-xs">{visitante ? `Visitante: ${visitante}` : 'Muestra histórica interactiva'}</span>
           </div>
           <div className="col-span-2 flex items-center justify-center gap-2 sm:col-span-1 sm:col-start-4 sm:row-start-1 sm:justify-self-end">
+            {pantalla !== 'qr' && (
+              <button onClick={volverAlInicio} className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-sky-300/30 bg-sky-300/15 px-3 py-2 text-xs font-semibold text-sky-100 transition hover:bg-sky-300/25" title="Volver al inicio del recorrido">
+                <ChevronLeft className="h-4 w-4 text-sky-300" /><span className="hidden md:inline">Inicio</span>
+              </button>
+            )}
             {pantalla !== 'qr' && pantalla !== 'registro' && pantalla !== 'video' && (
               <button onClick={() => { setEscenaIntro(0); setPantalla('video'); }} className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-sky-300/30 bg-sky-300/15 px-3 py-2 text-xs font-semibold text-sky-100 transition hover:bg-sky-300/25" title="Volver a ver el video introductorio">
-                <Play className="h-4 w-4 text-sky-300" /><span className="hidden md:inline">Ver introducción</span>
+                <Play className="h-4 w-4 text-sky-300" /><span className="hidden md:inline">Introducción</span>
               </button>
             )}
             <button onClick={() => setMostrarLoginModal(true)} className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-xs text-sky-100 transition hover:bg-white/20" title="Gestión">
@@ -1256,46 +1298,43 @@ export default function App() {
       <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
         {/* PASO 0: PANTALLA CON CÓDIGO QR PREVIO AL REGISTRO */}
         {pantalla === 'qr' && (
-          <div className="bg-white rounded-[28px] p-5 sm:p-7 shadow-[0_16px_40px_rgba(68,55,38,0.10)] border border-sky-900/10 text-center space-y-6 mt-4">
-            <div className="flex flex-col items-center justify-center gap-3 pb-1 sm:flex-row sm:gap-8">
-              <div className="flex h-16 w-full max-w-sm items-center justify-center rounded-2xl bg-white px-5 py-2 ring-1 ring-sky-200 shadow-sm sm:h-20 sm:w-56">
-                <img src="/logos/Logo Municipio.png" alt="Municipalidad de Bella Vista" className="h-full w-full object-contain" />
+          <div className="overflow-hidden rounded-[28px] border border-sky-900/10 bg-white shadow-[0_16px_40px_rgba(68,55,38,0.10)]">
+            <div className="grid min-h-[520px] md:grid-cols-[1fr_0.72fr]">
+              <div className="flex flex-col justify-center px-6 py-10 text-left md:px-10">
+                <span className="mb-4 w-fit rounded-full border border-sky-700/15 bg-sky-50 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.18em] text-sky-800">
+                  Muestra histórica interactiva
+                </span>
+                <h1 className="font-serif text-4xl font-bold leading-tight text-[#173a56] sm:text-5xl">
+                  Protagonistas de Bella Vista
+                </h1>
+                <p className="mt-4 max-w-lg text-sm leading-relajadas text-stone-600 sm:text-base">
+                  Escanea el código QR de la sala para iniciar un recorrido por las personas que ayudaron a construir nuestra historia.
+                </p>
+                <button
+                  onClick={() => setPantalla('registro')}
+                  className="mt-7 w-full rounded-2xl bg-[#173a56] px-5 py-4 font-bold text-sky-50 shadow-lg transition hover:bg-[#1d4b70] md:w-fit md:min-w-64"
+                >
+                  Comenzar recorrido
+                </button>
               </div>
-              <div className="hidden h-px w-12 bg-gradient-to-r from-transparent via-sky-700/40 to-transparent sm:block" />
-              <div className="flex h-16 w-full max-w-sm items-center justify-center rounded-2xl bg-white px-5 py-2 ring-1 ring-sky-200 shadow-sm sm:h-20 sm:w-56">
-                <img src="/logos/CETEM (1).png" alt="CETEM · Centro de Educación Tecnológica Municipal" className="max-h-full max-w-full object-contain" />
-              </div>
+
+              <button
+                onClick={() => setPantalla('registro')}
+                className="group flex min-h-64 items-center justify-center border-t border-sky-900/10 bg-[#edf4f7] p-8 transition hover:bg-[#e5eff3] md:border-l md:border-t-0"
+                title="Iniciar recorrido"
+              >
+                <div className="rounded-[32px] border-2 border-dashed border-sky-800/30 bg-white p-5 shadow-inner transition group-hover:scale-[1.02]">
+                  <img
+                    src={`https://api.qrserver.com/v1/create-qr-code/?size=260x260&margin=12&data=${encodeURIComponent(window.location.href)}`}
+                    alt="Código QR para acceder a la muestra"
+                    className="h-52 w-52 rounded-2xl bg-white sm:h-60 sm:w-60"
+                  />
+                  <span className="mt-3 block text-xs font-bold uppercase tracking-wider text-sky-900">
+                    Tocar para ingresar
+                  </span>
+                </div>
+              </button>
             </div>
-
-            <div>
-              <h1 className="text-2xl font-extrabold text-stone-900">
-                Protagonistas de Bella Vista
-              </h1>
-              <p className="text-sm text-stone-600 mt-1">
-                Escanea el código QR de la sala o tócalo para iniciar tu recorrido interactivo.
-              </p>
-            </div>
-
-            <button
-              onClick={() => setPantalla('registro')}
-              className="mx-auto block p-5 bg-[#f1f6f8] border-2 border-dashed border-sky-800/40 rounded-3xl hover:scale-[1.02] active:scale-[0.99] transition shadow-inner group"
-            >
-              <img
-                src={`https://api.qrserver.com/v1/create-qr-code/?size=220x220&margin=10&data=${encodeURIComponent(window.location.href)}`}
-                alt="Código QR para acceder a la muestra"
-                className="w-44 h-44 mx-auto rounded-xl bg-white"
-              />
-              <span className="block mt-3 text-xs font-bold text-sky-900 uppercase tracking-wider">
-                Tocar QR para ingresar
-              </span>
-            </button>
-
-            <button
-              onClick={() => setPantalla('registro')}
-              className="w-full bg-[#173a56] hover:bg-stone-800 text-sky-50 font-bold py-3.5 rounded-2xl shadow transition"
-            >
-              Comenzar Recorrido
-            </button>
           </div>
         )}
 
@@ -1444,7 +1483,6 @@ export default function App() {
 
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3.5 sm:gap-5">
               {personajesActivos.map((p) => {
-                const cantComentarios = interacciones.filter((i) => i.personajeId === p.id).length;
                 return (
                   <button
                     key={p.id}
@@ -1470,11 +1508,8 @@ export default function App() {
                           {p.nombre}
                         </h3>
                       </div>
-                      <div className="mt-2 pt-2 border-t border-stone-100 flex items-center justify-between text-[11px] text-stone-500">
+                      <div className="mt-2 pt-2 border-t border-stone-100 flex items-center justify-end text-[11px] text-stone-500">
                         <span>Ver reseña</span>
-                        <span className="flex items-center gap-1 font-medium text-sky-900">
-                          <MessageSquare className="w-3 h-3" /> {cantComentarios}
-                        </span>
                       </div>
                     </div>
                   </button>
@@ -1649,45 +1684,6 @@ export default function App() {
                 Publicar Valoración
               </button>
             </form>
-
-            {/* LISTA DE COMENTARIOS DEL PERSONAJE */}
-            <div className="space-y-3">
-              <h4 className="font-bold text-sm text-stone-700 px-1">
-                Aportes de visitantes (
-                {interacciones.filter((i) => i.personajeId === personajeSeleccionado.id).length})
-              </h4>
-
-              {interacciones
-                .filter((i) => i.personajeId === personajeSeleccionado.id)
-                .map((item) => (
-                  <div
-                    key={item.id}
-                    className="bg-white p-4 rounded-2xl shadow-sm border border-stone-200 space-y-2"
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="font-bold text-xs text-stone-900">{item.visitante}</span>
-                      <span className="text-xs text-sky-500 font-bold">
-                        {'★'.repeat(item.estrellas)}
-                      </span>
-                    </div>
-                    {item.palabras?.length > 0 && (
-                      <div className="flex flex-wrap gap-1.5">
-                        {item.palabras.map((w) => (
-                          <span
-                            key={w}
-                            className="text-[11px] bg-sky-100 text-sky-900 px-2.5 py-0.5 rounded-full font-semibold"
-                          >
-                            {w}
-                          </span>
-                        ))}
-                      </div>
-                    )}
-                    {item.comentario && (
-                      <p className="text-sm text-stone-700">{item.comentario}</p>
-                    )}
-                  </div>
-                ))}
-            </div>
           </div>
         )}
 
@@ -1822,12 +1818,11 @@ export default function App() {
             <input
               type="text"
               required
-              autoFocus
               autoComplete="username"
               value={usuarioInput}
               onChange={(e) => setUsuarioInput(e.target.value)}
               placeholder="Nombre de usuario"
-              className="w-full rounded-xl border border-stone-300 px-4 py-2.5 text-sm"
+              className="w-full rounded-xl border border-stone-300 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-sky-700"
             />
             <input
               type="password"
@@ -1836,7 +1831,7 @@ export default function App() {
               value={claveInput}
               onChange={(e) => setClaveInput(e.target.value)}
               placeholder="Contraseña"
-              className="w-full border border-stone-300 rounded-xl px-4 py-2.5 text-sm"
+              className="w-full border border-stone-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-sky-700"
             />
             {errorClave && <p className="text-xs text-red-600 font-medium">{errorClave}</p>}
             <div className="text-[11px] bg-stone-100 p-2.5 rounded-xl text-stone-600">

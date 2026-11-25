@@ -1,7 +1,5 @@
 node_modules/
 dist/
 video-intro-temp/
+estilo-bella-vista.zip
 video-intro-contact-sheet.jpg
-*.log
-.env*
-!.env.example
