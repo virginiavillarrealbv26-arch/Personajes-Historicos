@@ -93,32 +93,19 @@ const PERSONAJES_INICIALES = [
   {
     id: 'p8',
     orden: 8,
-    nombre: 'Sebastián Salazar',
-    eje: 'Gestión municipal y patrimonio histórico',
-    foto: '/personajes/Sebastián Salazar.jpeg',
+    nombre: 'Comisión Pro Defensa de Bella Vista (1968–1970)',
+    eje: 'Historia, defensa del trabajo, participación ciudadana y compromiso social',
+    foto: '/personajes historicos/Comisión Pro Defensa de Bella Vista.png',
     resena:
-      'Fue intendente de Bella Vista durante dos períodos consecutivos, entre 2015 y 2023. Su gestión impulsó proyectos vinculados con infraestructura, educación, salud, inclusión y recuperación del patrimonio histórico, entre ellos el Centro de Equinoterapia y la recuperación del chalet del Ingenio Bella Vista.',
+      'La Comisión Pro Defensa de Bella Vista se constituyó el 22 de noviembre de 1968, en medio de la crisis de la industria azucarera tucumana, con el objetivo de evitar el cierre del Ingenio Bella Vista y proteger las fuentes de trabajo de cientos de familias. Estuvo integrada por trabajadores, dirigentes sindicales, representantes de instituciones y vecinos comprometidos con el futuro de la ciudad.',
     legado:
-      'Su gestión constituye una etapa de la historia municipal contemporánea y de transformación de los servicios y espacios públicos.',
-    palabras: ['Gestión Municipal', 'Infraestructura', 'Inclusión', 'Patrimonio', 'Equinoterapia', 'Espacios Públicos'],
-    activo: true
-  },
-  {
-    id: 'p9',
-    orden: 9,
-    nombre: 'Ana Paula Quiles',
-    eje: 'Participación política e historia institucional',
-    foto: '/personajes/Ana Paula Quiles.jpeg',
-    resena:
-      'Asumió la intendencia de Bella Vista en octubre de 2023, convirtiéndose en la primera mujer en ocupar ese cargo en la historia de la ciudad. Su gestión desarrolla iniciativas vinculadas con educación, inclusión, infraestructura e innovación.',
-    legado:
-      'Su llegada a la intendencia representa un hito en la participación política de las mujeres y en la historia institucional bellavistense.',
-    palabras: ['Liderazgo Femenino', 'Innovación', 'Inclusión', 'Educación', 'Historia Institucional', 'Gestión'],
+      'Representa la unidad, la solidaridad y la lucha colectiva del pueblo bellavistense en defensa del trabajo y de su principal actividad económica. Su organización y movilización fueron fundamentales para preservar la identidad productiva de Bella Vista y defender el futuro de la comunidad. Integrantes documentados: Presidente, Padre Francisco Hilario “Pancho” Albornoz; vicepresidente, Marcelino Ledesma; secretarios, Manuel Roberto Valeros y Raúl Oscar Chabán; tesorero, Eduardo Yubrín; y Atilio Santillán, Julin Lescano, Víctor Manuel Ocaranza, Julio César Lezcano, Luis Zapata, Carlos Corbalán, Damián Suárez, Matías Romano, Ramón Vera y Ángel Saifán, entre otros.',
+    palabras: ['Trabajo', 'Solidaridad', 'Participación Ciudadana', 'Defensa del Trabajo', 'Compromiso Social', 'Bella Vista'],
     activo: true
   },
   {
     id: 'p10',
-    orden: 10,
+    orden: 9,
     nombre: 'Amado Juri',
     eje: 'Política e historia institucional',
     foto: '/personajes/Amado Juri.jpeg',
@@ -131,7 +118,7 @@ const PERSONAJES_INICIALES = [
   },
   {
     id: 'p11',
-    orden: 11,
+    orden: 10,
     nombre: 'Dr. Manuel Roberto Valeros',
     eje: 'Historia local y municipalización',
     foto: '/personajes/Dr. Manuel Roberto Valeros.jpeg',
