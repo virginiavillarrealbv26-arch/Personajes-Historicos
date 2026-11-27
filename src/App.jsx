@@ -1474,7 +1474,7 @@ export default function App() {
               <input
                 type="text"
                 value={videoUrl}
-                onChange={(e) => setVideoUrl(e.target.value)}
+                               onChange={(e) => setVideoUrl(e.target.value)}
                 className="w-full border border-stone-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-sky-700"
                 placeholder="https://..."
               />
@@ -2246,7 +2246,7 @@ export default function App() {
               </h2>
               <p className="text-xs text-stone-600">
                 {tipoRanking === 'actual'
-                  ? 'Ubica arriba a quienes consideres más relevantes en la actualidad de Bella Vista.'
+                  ? 'Usa las flechas para ubicar arriba (puesto #1) a quienes consideres más relevantes en la actualidad de Bella Vista.'
                   : 'Usa las flechas para ubicar arriba (puesto #1) a quienes consideres más relevantes para la historia de Bella Vista.'}
               </p>
 
@@ -2281,7 +2281,30 @@ export default function App() {
                         className="h-12 w-12 shrink-0 rounded-xl object-cover"
                       />
 
-                      <span className="text-sm font-bold text-stone-900">{p.nombre}</span>
+                      <span className="min-w-0 flex-1 text-sm font-bold text-stone-900">{p.nombre}</span>
+
+                      <div className="flex shrink-0 items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => moverEnRanking(index, -1)}
+                          disabled={index === 0}
+                          className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-sky-900/15 bg-white text-sky-900 shadow-sm transition hover:bg-sky-50 disabled:cursor-not-allowed disabled:opacity-30"
+                          title={`Subir a ${p.nombre}`}
+                          aria-label={`Subir a ${p.nombre}`}
+                        >
+                          <ArrowUp className="h-4 w-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => moverEnRanking(index, 1)}
+                          disabled={index === ordenRanking.length - 1}
+                          className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-sky-900/15 bg-white text-sky-900 shadow-sm transition hover:bg-sky-50 disabled:cursor-not-allowed disabled:opacity-30"
+                          title={`Bajar a ${p.nombre}`}
+                          aria-label={`Bajar a ${p.nombre}`}
+                        >
+                          <ArrowDown className="h-4 w-4" />
+                        </button>
+                      </div>
                     </div>
                   );
                 })}
