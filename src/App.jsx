@@ -398,12 +398,6 @@ export default function App() {
   };
 
   const ingresarModulo = (tipo) => {
-    if (tipo === 'actual' && !rankingHistoricoConfirmado) {
-      setPantalla('galeria');
-      alert('Primero completa el ranking de personajes históricos.');
-      return;
-    }
-
     if (tipo === 'historico' && rankingHistoricoConfirmado) {
       alert('Ya completaste el módulo histórico. Continúa con personajes actuales.');
       setPantalla('galeriaActual');
@@ -549,11 +543,6 @@ export default function App() {
 
   const iniciarRankingFinal = () => {
     const esRankingActual = pantalla === 'galeriaActual';
-    if (esRankingActual && !rankingHistoricoConfirmado) {
-      alert('Completa primero el ranking histórico.');
-      setPantalla('galeria');
-      return;
-    }
     marcarModuloVisitado(esRankingActual ? 'actual' : 'historico');
     const personajesRanking = esRankingActual
       ? personajesActualesActivos
@@ -2511,6 +2500,15 @@ export default function App() {
                     ? 'Ordenar personajes históricos por relevancia'
                     : 'Saltar perfiles y ordenar personajes históricos'}
                 </button>
+                <button
+                  onClick={() => {
+                    marcarModuloVisitado('historico');
+                    setPantalla('galeriaActual');
+                  }}
+                  className="mt-2 w-full rounded-2xl border border-stone-300 bg-white px-4 py-3 text-sm font-bold text-stone-700 transition hover:bg-stone-50"
+                >
+                  Saltar personajes históricos e ir a actuales
+                </button>
               </div>
             </div>
           </div>
@@ -2570,7 +2568,6 @@ export default function App() {
               <div className="mx-auto max-w-lg">
                 <button
                   onClick={iniciarRankingFinal}
-                  disabled={!rankingHistoricoConfirmado}
                   className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[#173a56] px-4 py-3.5 font-bold text-sky-50 shadow-lg transition hover:bg-stone-800"
                 >
                   <Award className="h-5 w-5 text-sky-400" />
