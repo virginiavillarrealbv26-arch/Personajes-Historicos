@@ -9,6 +9,7 @@ import JSZip from 'jszip';
 import PERSONAJES_INICIALES from './data/personajesIniciales.js';
 import PERSONAJES_ACTUALES_INICIALES from './data/personajesActualesIniciales.js';
 import getAvatarFallback from './utils/getAvatarFallback.js';
+import { consultarEstadoCompartido, enviarAccionCompartida } from './utils/sharedStorage.js';
 
 // Dirección pública fija de la aplicación desplegada en Vercel.
 const URL_PUBLICA_APP = 'https://personajeshistoricos.vercel.app/';
@@ -135,6 +136,7 @@ export default function App() {
     const saved = localStorage.getItem('bv_historial_eventos_v1');
     return saved ? JSON.parse(saved) : [];
   });
+  const [almacenamientoCompartido, setAlmacenamientoCompartido] = useState(false);
   const [reporteEventoId, setReporteEventoId] = useState(null);
 
   const [usuarios, setUsuarios] = useState(() => {
@@ -299,6 +301,33 @@ export default function App() {
   useEffect(() => {
     guardarEnAlmacenamientoLocal('bv_historial_eventos_v1', JSON.stringify(historialEventos));
   }, [historialEventos]);
+
+  // El estado compartido es la fuente común para visitantes y administradores.
+  useEffect(() => {
+    let vigente = true;
+    const sincronizarEstadoCompartido = async () => {
+      try {
+        const estado = await consultarEstadoCompartido();
+        if (!vigente || !estado.enabled) return;
+        setAlmacenamientoCompartido(true);
+        setParticipacionActiva(Boolean(estado.participacionActiva));
+        setEventoActivo(estado.eventoActivo || null);
+        setHistorialEventos(Array.isArray(estado.historialEventos) ? estado.historialEventos : []);
+        setInteracciones(Array.isArray(estado.interacciones) ? estado.interacciones : []);
+        setRankings(Array.isArray(estado.rankings) ? estado.rankings : []);
+      } catch (error) {
+        // Si la API aún no está configurada, la app conserva su modo local.
+        console.warn('El almacenamiento compartido todavía no está disponible.', error);
+      }
+    };
+
+    sincronizarEstadoCompartido();
+    const intervalo = window.setInterval(sincronizarEstadoCompartido, 5000);
+    return () => {
+      vigente = false;
+      window.clearInterval(intervalo);
+    };
+  }, []);
 
   /* Guardar el estado existente de participación */
   useEffect(() => {
@@ -474,11 +503,11 @@ export default function App() {
     setMostrarResumenValoracion(true);
   };
 
-  const confirmarInteraccion = () => {
+  const confirmarInteraccion = async () => {
     if (!personajeSeleccionado) return;
 
     const nueva = {
-      id: Date.now().toString(),
+      id: `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
       personajeId: personajeSeleccionado.id,
       personajeNombre: personajeSeleccionado.nombre,
       visitante: visitante || 'Visitante Anónimo',
@@ -487,6 +516,19 @@ export default function App() {
       comentario: comentario.trim(),
       fecha: new Date().toLocaleString('es-AR')
     };
+
+    if (almacenamientoCompartido) {
+      try {
+        await enviarAccionCompartida('submit', {
+          eventoId: eventoActivo?.id,
+          kind: 'interaccion',
+          payload: nueva
+        });
+      } catch (error) {
+        alert(`No se pudo guardar tu respuesta. ${error.message}`);
+        return;
+      }
+    }
 
     setInteracciones((prev) => [nueva, ...prev]);
     setComentario('');
@@ -539,14 +581,28 @@ export default function App() {
     setOrdenRanking(nuevoOrden);
   };
 
-  const confirmarRankingFinal = () => {
+  const confirmarRankingFinal = async () => {
     const registroVoto = {
-      id: Date.now().toString(),
+      id: `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
       visitante: visitante || 'Visitante Anónimo',
       fecha: new Date().toLocaleString('es-AR'),
       tipoRanking,
       ordenIds: ordenRanking
     };
+
+    if (almacenamientoCompartido) {
+      try {
+        await enviarAccionCompartida('submit', {
+          eventoId: eventoActivo?.id,
+          kind: 'ranking',
+          payload: registroVoto
+        });
+      } catch (error) {
+        alert(`No se pudo guardar tu ranking. ${error.message}`);
+        return;
+      }
+    }
+
     setRankings((prev) => [registroVoto, ...prev]);
     if (tipoRanking === 'historico') {
       setRankingHistoricoConfirmado(true);
@@ -594,7 +650,7 @@ export default function App() {
     volverAlInicio();
   };
 
-  const iniciarNuevaRonda = () => {
+  const iniciarNuevaRonda = async () => {
     if (rolGestion !== 'encargado' && rolGestion !== 'admin') {
       alert('No tienes permiso para iniciar eventos.');
       return;
@@ -610,19 +666,30 @@ export default function App() {
     if (!nombre) return;
 
     const inicio = new Date().toISOString();
-    setInteracciones([]);
-    setRankings([]);
-    setEventoActivo({
+    const eventoNuevo = {
       id: `evento_${Date.now()}`,
       nombre,
       inicio,
       responsableId: usuarioActualId,
       responsable: usuarioActual?.usuario || 'Usuario'
-    });
+    };
+
+    if (almacenamientoCompartido) {
+      try {
+        await enviarAccionCompartida('start', { evento: eventoNuevo });
+      } catch (error) {
+        alert(`No se pudo iniciar el evento compartido. ${error.message}`);
+        return;
+      }
+    }
+
+    setInteracciones([]);
+    setRankings([]);
+    setEventoActivo(eventoNuevo);
     setParticipacionActiva(true);
   };
 
-  const cerrarRonda = () => {
+  const cerrarRonda = async () => {
     if (rolGestion !== 'encargado' && rolGestion !== 'admin') {
       alert('No tienes permiso para cerrar eventos.');
       return;
@@ -646,6 +713,28 @@ export default function App() {
       interacciones: interacciones.map((item) => ({ ...item, palabras: [...(item.palabras || [])] })),
       rankings: rankings.map((item) => ({ ...item, ordenIds: [...(item.ordenIds || [])] }))
     };
+
+    if (almacenamientoCompartido) {
+      try {
+        const resultado = await enviarAccionCompartida('close', {
+          detalle: {
+            cierre: ahora,
+            cerradoPorId: usuarioActualId,
+            cerradoPor: usuarioActual?.usuario || 'Usuario',
+            personajes: eventoCerrado.personajes
+          }
+        });
+        setHistorialEventos(resultado.historialEventos || [resultado.eventoCerrado, ...historialEventos]);
+        setInteracciones([]);
+        setRankings([]);
+        setParticipacionActiva(false);
+        setEventoActivo(null);
+        return;
+      } catch (error) {
+        alert(`No se pudo guardar el evento compartido; la ronda sigue activa. ${error.message}`);
+        return;
+      }
+    }
 
     // Guardar antes de limpiar la ronda: si el navegador no puede persistir el
     // reporte (por ejemplo, por falta de espacio), dejamos el evento activo.
