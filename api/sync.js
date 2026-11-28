@@ -14,14 +14,20 @@ const getConfig = () => ({
 
 const requestSupabase = async (path, options = {}) => {
   const { url, key } = getConfig();
+  const headers = {
+    apikey: key,
+    'Content-Type': 'application/json',
+    ...(options.headers || {})
+  };
+
+  // Supabase secret API keys (sb_secret_*) belong in apikey only. Sending one
+  // as a Bearer token makes the gateway try to parse it as a JWT and return 401.
+  // Keep Bearer support for legacy service_role JWTs.
+  if (key.startsWith('eyJ')) headers.Authorization = `Bearer ${key}`;
+
   const response = await fetch(`${url}/rest/v1/${path}`, {
     ...options,
-    headers: {
-      apikey: key,
-      Authorization: `Bearer ${key}`,
-      'Content-Type': 'application/json',
-      ...(options.headers || {})
-    }
+    headers
   });
   if (!response.ok) {
     const detail = await response.text();
