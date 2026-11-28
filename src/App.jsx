@@ -13,6 +13,14 @@ import getAvatarFallback from './utils/getAvatarFallback.js';
 // Dirección pública fija de la aplicación desplegada en Vercel.
 const URL_PUBLICA_APP = 'https://personajeshistoricos.vercel.app/';
 
+const guardarEnAlmacenamientoLocal = (clave, valor) => {
+  try {
+    localStorage.setItem(clave, valor);
+  } catch (error) {
+    console.error(`No se pudo guardar ${clave} en el almacenamiento local.`, error);
+  }
+};
+
 // Une el contenido guardado con los retratos oficiales actuales.
 const vincularRetratosIniciales = (guardados) => {
   if (!Array.isArray(guardados)) return PERSONAJES_INICIALES;
@@ -39,9 +47,22 @@ const vincularRetratosInicialesActuales = (guardados) => {
       item.id === personajeInicial.id && item.nombre === personajeInicial.nombre
     );
 
-    return personajeGuardado
-      ? { ...personajeInicial, ...personajeGuardado, resena: '', legado: '' }
-      : personajeInicial;
+    if (!personajeGuardado) return personajeInicial;
+
+    // Migra las rutas de retratos guardadas anteriormente. Las imágenes cargadas
+    // como datos o URLs propias siguen respetándose.
+    const fotoGuardada = personajeGuardado.foto || '';
+    const fotoActualizada = fotoGuardada.startsWith('/personajes actuales/')
+      ? personajeInicial.foto
+      : fotoGuardada;
+
+    return {
+      ...personajeInicial,
+      ...personajeGuardado,
+      foto: fotoActualizada || personajeInicial.foto,
+      resena: '',
+      legado: ''
+    };
   });
 
   const idsOficiales = new Set(PERSONAJES_ACTUALES_INICIALES.map((item) => item.id));
@@ -238,43 +259,43 @@ export default function App() {
 
   // Guardar cambios en localStorage
   useEffect(() => {
-    localStorage.setItem('bv_personajes_actuales_v1', JSON.stringify(personajesActuales));
+    guardarEnAlmacenamientoLocal('bv_personajes_actuales_v1', JSON.stringify(personajesActuales));
   }, [personajesActuales]);
 
   useEffect(() => {
-    localStorage.setItem('bv_personajes_v1', JSON.stringify(personajes));
+    guardarEnAlmacenamientoLocal('bv_personajes_v1', JSON.stringify(personajes));
   }, [personajes]);
 
   useEffect(() => {
-    localStorage.setItem('bv_interacciones_v1', JSON.stringify(interacciones));
+    guardarEnAlmacenamientoLocal('bv_interacciones_v1', JSON.stringify(interacciones));
   }, [interacciones]);
 
   useEffect(() => {
-    localStorage.setItem('bv_rankings_v1', JSON.stringify(rankings));
+    guardarEnAlmacenamientoLocal('bv_rankings_v1', JSON.stringify(rankings));
   }, [rankings]);
 
   useEffect(() => {
-    localStorage.setItem('bv_usuarios_v1', JSON.stringify(usuarios));
+    guardarEnAlmacenamientoLocal('bv_usuarios_v1', JSON.stringify(usuarios));
   }, [usuarios]);
 
   useEffect(() => {
-    localStorage.setItem('bv_video_url_v1', videoUrl);
+    guardarEnAlmacenamientoLocal('bv_video_url_v1', videoUrl);
   }, [videoUrl]);
 
   useEffect(() => {
-    localStorage.setItem('bv_participacion_activa_v1', String(participacionActiva));
+    guardarEnAlmacenamientoLocal('bv_participacion_activa_v1', String(participacionActiva));
   }, [participacionActiva]);
 
   useEffect(() => {
     if (eventoActivo) {
-      localStorage.setItem('bv_evento_activo_v1', JSON.stringify(eventoActivo));
+      guardarEnAlmacenamientoLocal('bv_evento_activo_v1', JSON.stringify(eventoActivo));
     } else {
       localStorage.removeItem('bv_evento_activo_v1');
     }
   }, [eventoActivo]);
 
   useEffect(() => {
-    localStorage.setItem('bv_historial_eventos_v1', JSON.stringify(historialEventos));
+    guardarEnAlmacenamientoLocal('bv_historial_eventos_v1', JSON.stringify(historialEventos));
   }, [historialEventos]);
 
   /* Guardar el estado existente de participación */
@@ -731,14 +752,32 @@ export default function App() {
     });
   };
 
-  const handleSubirImagen = (e) => {
+  const handleSubirImagen = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      setEditandoPersonaje((prev) => ({ ...prev, foto: reader.result }));
-    };
-    reader.readAsDataURL(file);
+
+    try {
+      const bitmap = await createImageBitmap(file);
+      const maxDimension = 900;
+      const scale = Math.min(1, maxDimension / Math.max(bitmap.width, bitmap.height));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+      canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+      const context = canvas.getContext('2d');
+      if (!context) throw new Error('No se pudo preparar la imagen.');
+      context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      bitmap.close();
+
+      // WebP mantiene buena calidad con archivos pequeños, adecuados para localStorage.
+      const dataUrl = canvas.toDataURL('image/webp', 0.72);
+      if (dataUrl.length > 450_000) throw new Error('La imagen sigue siendo demasiado pesada.');
+      setEditandoPersonaje((prev) => (prev ? { ...prev, foto: dataUrl } : prev));
+    } catch (error) {
+      console.error('No se pudo cargar la imagen del personaje.', error);
+      window.alert('No se pudo cargar esta imagen. Prueba con una imagen JPG o PNG más pequeña.');
+    } finally {
+      e.target.value = '';
+    }
   };
 
   const guardarPersonaje = (e) => {
