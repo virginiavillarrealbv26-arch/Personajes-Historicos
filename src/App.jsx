@@ -11,7 +11,7 @@ import PERSONAJES_ACTUALES_INICIALES from './data/personajesActualesIniciales.js
 import getAvatarFallback from './utils/getAvatarFallback.js';
 
 // Dirección pública fija de la aplicación desplegada en Vercel.
-const URL_PUBLICA_APP = 'https://personajeshistoricos.vercel.app';
+const URL_PUBLICA_APP = 'https://personajeshistoricos.vercel.app/';
 
 // Une el contenido guardado con los retratos oficiales actuales.
 const vincularRetratosIniciales = (guardados) => {
@@ -112,6 +112,7 @@ export default function App() {
     const saved = localStorage.getItem('bv_historial_eventos_v1');
     return saved ? JSON.parse(saved) : [];
   });
+  const [reporteEventoId, setReporteEventoId] = useState(null);
 
   const [usuarios, setUsuarios] = useState(() => {
     const saved = localStorage.getItem('bv_usuarios_v1');
@@ -130,6 +131,7 @@ export default function App() {
 
     return videoGuardado;
   });
+  const [qrInicioNoDisponible, setQrInicioNoDisponible] = useState(false);
 
   // Navegación del visitante: 'qr' | 'registro' | 'video' | 'galeria' | 'detalle' | 'ranking' | 'gracias'
   const [pantalla, setPantalla] = useState('qr');
@@ -140,8 +142,13 @@ export default function App() {
   const [calificacion, setCalificacion] = useState(5);
   const [comentario, setComentario] = useState('');
   const [palabrasSeleccionadas, setPalabrasSeleccionadas] = useState([]);
+  const [palabraPersonalizadaInput, setPalabraPersonalizadaInput] = useState('');
   const [hablando, setHablando] = useState(false);
   const [mostrarAvisoValoracion, setMostrarAvisoValoracion] = useState(false);
+  const [mostrarResumenValoracion, setMostrarResumenValoracion] = useState(false);
+  const [modulosVisitados, setModulosVisitados] = useState([]);
+  const [personajesVistos, setPersonajesVistos] = useState([]);
+  const [rankingHistoricoConfirmado, setRankingHistoricoConfirmado] = useState(false);
 
   // Estados de ranking final
   const [ordenRanking, setOrdenRanking] = useState([]);
@@ -153,6 +160,7 @@ export default function App() {
   const [mostrarLoginModal, setMostrarLoginModal] = useState(false);
   const [usuarioInput, setUsuarioInput] = useState('');
   const [claveInput, setClaveInput] = useState('');
+  const [mostrarClaveLogin, setMostrarClaveLogin] = useState(false);
   const [errorClave, setErrorClave] = useState('');
   const [tabAdmin, setTabAdmin] = useState('historicos'); // 'historicos' | 'actuales' | 'metricas' | 'comentarios' | 'config' | 'usuarios'
   const [nuevoUsuarioNombre, setNuevoUsuarioNombre] = useState('');
@@ -169,6 +177,10 @@ export default function App() {
   const [narracionActiva, setNarracionActiva] = useState(false);
 
   const videoRef = useRef(null);
+
+  useEffect(() => {
+    if (!mostrarLoginModal) setMostrarClaveLogin(false);
+  }, [mostrarLoginModal]);
 
   useEffect(() => {
     if (!mostrarLoginModal) return undefined;
@@ -305,16 +317,60 @@ export default function App() {
       setHablando(false);
       return;
     }
+
     window.speechSynthesis.cancel();
-    const textoCompleto = `${personaje.nombre}. ${personaje.eje}. ${personaje.resena} Su legado: ${personaje.legado}`;
+    const resenaEnVoz = personaje.resena?.trim()
+      || `${personaje.nombre} es una figura vinculada a ${personaje.eje || 'la vida comunitaria de Bella Vista'}${personaje.periodo ? `, ${personaje.periodo}` : ''}.`;
+    const textoCompleto = `${personaje.nombre}. ${resenaEnVoz}${personaje.legado ? ` Su legado: ${personaje.legado}` : ''}`;
     const utterance = new SpeechSynthesisUtterance(textoCompleto);
     utterance.lang = 'es-AR';
-    utterance.rate = 0.96;
+    // Un ritmo pausado y una entonación algo más amable favorecen la escucha.
+    utterance.rate = 0.84;
+    utterance.pitch = 1.08;
+
+    const voces = window.speechSynthesis.getVoices();
+    const vozEspañol = voces.find((item) => item.lang.toLowerCase().startsWith('es-ar'))
+      || voces.find((item) => item.lang.toLowerCase().startsWith('es'));
+    if (vozEspañol) utterance.voice = vozEspañol;
+
+    utterance.onstart = () => setHablando(true);
     utterance.onend = () => setHablando(false);
     utterance.onerror = () => setHablando(false);
-    setHablando(true);
     window.speechSynthesis.speak(utterance);
   };
+
+  const marcarModuloVisitado = (tipo) => {
+    setModulosVisitados((actuales) =>
+      actuales.includes(tipo) ? actuales : [...actuales, tipo]
+    );
+  };
+
+  const ingresarModulo = (tipo) => {
+    const historicosCompletos = personajesHistoricosActivos.every((p) => personajesVistos.includes(p.id));
+    if (tipo === 'actual' && (!historicosCompletos || !rankingHistoricoConfirmado)) {
+      setPantalla('galeria');
+      alert(historicosCompletos
+        ? 'Primero completa el ranking de personajes históricos.'
+        : 'Primero debes recorrer todos los perfiles del módulo de personajes históricos.');
+      return;
+    }
+
+    if (tipo === 'historico' && rankingHistoricoConfirmado) {
+      alert('Ya completaste el módulo histórico. Continúa con personajes actuales.');
+      setPantalla('galeriaActual');
+      return;
+    }
+    setPantalla(tipo === 'actual' ? 'galeriaActual' : 'galeria');
+  };
+
+  useEffect(() => {
+    if (pantalla === 'galeria' && personajesHistoricosActivos.length === 0) {
+      marcarModuloVisitado('historico');
+    }
+    if (pantalla === 'galeriaActual' && personajesActualesActivos.length === 0) {
+      marcarModuloVisitado('actual');
+    }
+  }, [pantalla, personajesHistoricosActivos.length, personajesActualesActivos.length]);
 
   // --- FUNCIONES DEL VISITANTE ---
   const handleRegistro = (e) => {
@@ -337,16 +393,31 @@ export default function App() {
     setEscenaIntro(0);
     setComentario('');
     setPalabrasSeleccionadas([]);
+    setPalabraPersonalizadaInput('');
     setCalificacion(5);
+    setMostrarResumenValoracion(false);
+    setModulosVisitados([]);
+    setPersonajesVistos([]);
+    setRankingHistoricoConfirmado(false);
     setPantalla('qr');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const abrirDetallePersonaje = (id) => {
+    const personaje = [...personajes, ...personajesActuales].find((item) => item.id === id);
+    const vistosActualizados = new Set([...personajesVistos, id]);
+    setPersonajesVistos([...vistosActualizados]);
+    const esActual = personaje?.tipo === 'actual';
+    const modulo = esActual ? personajesActualesActivos : personajesHistoricosActivos;
+    if (modulo.length > 0 && modulo.every((p) => vistosActualizados.has(p.id))) {
+      marcarModuloVisitado(esActual ? 'actual' : 'historico');
+    }
     setPersonajeActivoId(id);
     setCalificacion(5);
     setComentario('');
     setPalabrasSeleccionadas([]);
+    setPalabraPersonalizadaInput('');
+    setMostrarResumenValoracion(false);
     setPantalla('detalle');
   };
 
@@ -356,19 +427,40 @@ export default function App() {
     );
   };
 
+  const agregarPalabraPersonalizada = () => {
+    const texto = palabraPersonalizadaInput.trim().replace(/\s+/g, ' ');
+    if (!texto || !personajeSeleccionado) return;
+    const catalogo = personajeSeleccionado.palabras || [];
+    const palabraCatalogo = catalogo.find((palabra) => palabra.toLocaleLowerCase('es') === texto.toLocaleLowerCase('es'));
+    const palabra = palabraCatalogo || texto;
+    setPalabrasSeleccionadas((previas) => {
+      if (previas.some((item) => item.toLocaleLowerCase('es') === palabra.toLocaleLowerCase('es'))) return previas;
+      const palabrasLibres = previas.filter((item) => !catalogo.includes(item));
+      if (!palabraCatalogo && palabrasLibres.length >= 1) return previas;
+      return [...previas, palabra];
+    });
+    setPalabraPersonalizadaInput('');
+  };
+
   const enviarInteraccion = (e) => {
     e.preventDefault();
     if (!participacionActiva) {
       alert('Las valoraciones están cerradas. Espera a que un administrador o encargado inicie una nueva ronda.');
       return;
     }
+    setMostrarResumenValoracion(true);
+  };
+
+  const confirmarInteraccion = () => {
+    if (!personajeSeleccionado) return;
+
     const nueva = {
       id: Date.now().toString(),
       personajeId: personajeSeleccionado.id,
       personajeNombre: personajeSeleccionado.nombre,
       visitante: visitante || 'Visitante Anónimo',
       estrellas: calificacion,
-      palabras: palabrasSeleccionadas,
+      palabras: [...palabrasSeleccionadas],
       comentario: comentario.trim(),
       fecha: new Date().toLocaleString('es-AR')
     };
@@ -376,8 +468,17 @@ export default function App() {
     setInteracciones((prev) => [nueva, ...prev]);
     setComentario('');
     setPalabrasSeleccionadas([]);
+    setPalabraPersonalizadaInput('');
     setCalificacion(5);
-    setPantalla(personajeSeleccionado.tipo === 'actual' ? 'galeriaActual' : 'galeria');
+    setMostrarResumenValoracion(false);
+
+    const esActual = personajeSeleccionado.tipo === 'actual';
+    const vistosSiguientes = new Set([...personajesVistos, personajeSeleccionado.id]);
+    const moduloPersonajes = esActual ? personajesActualesActivos : personajesHistoricosActivos;
+    const moduloCompleto = moduloPersonajes.length > 0 && moduloPersonajes.every((p) => vistosSiguientes.has(p.id));
+    if (moduloCompleto) marcarModuloVisitado(esActual ? 'actual' : 'historico');
+    setPantalla(esActual ? 'galeriaActual' : 'galeria');
+
     setMostrarAvisoValoracion(true);
     setTimeout(() => {
       setMostrarAvisoValoracion(false);
@@ -386,6 +487,16 @@ export default function App() {
 
   const iniciarRankingFinal = () => {
     const esRankingActual = pantalla === 'galeriaActual';
+    const moduloRequeridoCompleto = esRankingActual
+      ? modulosVisitados.includes('actual')
+      : modulosVisitados.includes('historico');
+    if (!moduloRequeridoCompleto || (esRankingActual && !rankingHistoricoConfirmado)) {
+      alert(esRankingActual
+        ? 'Completa primero el recorrido y el ranking histórico.'
+        : 'Recorre todos los perfiles históricos antes de ordenarlos.');
+      setPantalla(esRankingActual && rankingHistoricoConfirmado ? 'galeriaActual' : 'galeria');
+      return;
+    }
     const personajesRanking = esRankingActual
       ? personajesActualesActivos
       : personajesHistoricosActivos;
@@ -414,7 +525,12 @@ export default function App() {
       ordenIds: ordenRanking
     };
     setRankings((prev) => [registroVoto, ...prev]);
-    setPantalla('gracias');
+    if (tipoRanking === 'historico') {
+      setRankingHistoricoConfirmado(true);
+      setPantalla('galeriaActual');
+    } else {
+      setPantalla('gracias');
+    }
   };
 
   // --- FUNCIONES DE GESTIÓN (EDITOR / ADMIN) ---
@@ -501,6 +617,9 @@ export default function App() {
       cierre: ahora,
       cerradoPorId: usuarioActualId,
       cerradoPor: usuarioActual?.usuario || 'Usuario',
+      personajes: [...personajesHistoricosActivos, ...personajesActualesActivos].map(({ id, nombre, tipo, palabras }) => ({
+        id, nombre, tipo: tipo === 'actual' ? 'actual' : 'historico', palabras: [...(palabras || [])]
+      })),
       interacciones: interacciones.map((item) => ({ ...item, palabras: [...(item.palabras || [])] })),
       rankings: rankings.map((item) => ({ ...item, ordenIds: [...(item.ordenIds || [])] }))
     };
@@ -705,6 +824,238 @@ export default function App() {
   };
 
   // --- EXPORTACIÓN A EXCEL (.XLSX) CON GRÁFICO NATIVO ---
+  const calcularReporteEvento = (evento) => {
+    if (!evento) return [];
+    const roster = evento.personajes?.length
+      ? evento.personajes
+      : [...personajesHistoricosActivos, ...personajesActualesActivos].map((p) => ({
+        id: p.id, nombre: p.nombre, tipo: p.tipo === 'actual' ? 'actual' : 'historico', palabras: p.palabras || []
+      }));
+    const interaccionesEvento = evento.interacciones || [];
+    const rankingsEvento = evento.rankings || [];
+
+    return roster.map((p) => {
+      const comentarios = interaccionesEvento.filter((item) => item.personajeId === p.id);
+      const conteoPalabras = Object.fromEntries((p.palabras || []).map((palabra) => [palabra, 0]));
+      comentarios.forEach((item) => (item.palabras || []).forEach((palabra) => {
+        conteoPalabras[palabra] = (conteoPalabras[palabra] || 0) + 1;
+      }));
+      const rankingsModulo = rankingsEvento.filter((ranking) =>
+        (ranking.tipoRanking === 'actual' ? 'actual' : 'historico') === p.tipo
+        && Array.isArray(ranking.ordenIds) && ranking.ordenIds.includes(p.id)
+      );
+      const posiciones = rankingsModulo.map((ranking) => ranking.ordenIds.indexOf(p.id) + 1);
+      const comentariosConTexto = comentarios.filter((item) => item.comentario?.trim());
+      const comentarioDestacado = [...comentariosConTexto].sort((a, b) =>
+        b.comentario.trim().split(/\s+/).length - a.comentario.trim().split(/\s+/).length
+      )[0] || null;
+
+      return {
+        ...p,
+        cantidadValoraciones: comentarios.length,
+        promedioEstrellas: comentarios.length
+          ? comentarios.reduce((total, item) => total + Number(item.estrellas || 0), 0) / comentarios.length
+          : null,
+        conteoPalabras,
+        palabrasOrdenadas: Object.entries(conteoPalabras).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'es')),
+        comentarios,
+        comentarioDestacado,
+        promedioRanking: posiciones.length
+          ? posiciones.reduce((total, posicion) => total + posicion, 0) / posiciones.length
+          : null,
+        cantidadRankings: posiciones.length
+      };
+    });
+  };
+
+  const exportarReporteEvento = async (evento) => {
+    const reporte = calcularReporteEvento(evento);
+    const workbook = new ExcelJS.Workbook();
+    workbook.creator = 'Muestra Histórica Bella Vista';
+    workbook.created = new Date();
+    const colorEncabezado = 'FF173A56';
+    const estiloEncabezado = (sheet) => {
+      sheet.getRow(1).height = 28;
+      sheet.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } };
+      sheet.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: colorEncabezado } };
+      sheet.views = [{ state: 'frozen', ySplit: 1 }];
+      sheet.autoFilter = { from: 'A1', to: `${String.fromCharCode(64 + sheet.columnCount)}1` };
+    };
+
+    const wsDashboard = workbook.addWorksheet('Gráficos');
+    wsDashboard.mergeCells('A1:Q1');
+    wsDashboard.getCell('A1').value = `Resultados del evento: ${evento.nombre}`;
+    wsDashboard.getCell('A1').font = { size: 18, bold: true, color: { argb: 'FFFFFFFF' } };
+    wsDashboard.getCell('A1').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: colorEncabezado } };
+    wsDashboard.getRow(1).height = 34;
+    wsDashboard.mergeCells('A2:Q2');
+    wsDashboard.getCell('A2').value = 'Valoraciones y puestos promedio separados por módulo. En ranking, un puesto menor indica una mejor posición.';
+    wsDashboard.getCell('A2').font = { italic: true, color: { argb: 'FF475569' } };
+    wsDashboard.getRow(2).height = 24;
+    wsDashboard.columns = Array.from({ length: 17 }, () => ({ width: 12 }));
+    wsDashboard.views = [{ showGridLines: false, zoomScale: 85 }];
+
+    const wsResumen = workbook.addWorksheet('Resumen');
+    wsResumen.columns = [
+      { header: 'Módulo', key: 'modulo', width: 18 },
+      { header: 'Personaje', key: 'nombre', width: 38 },
+      { header: 'Promedio de valoración (0–5)', key: 'estrellas', width: 26 },
+      { header: 'Valoraciones', key: 'votos', width: 16 },
+      { header: 'Promedio de puesto en ranking', key: 'ranking', width: 30 },
+      { header: 'Rankings recibidos', key: 'rankings', width: 20 },
+      { header: 'Palabra más votada', key: 'palabra', width: 28 },
+      { header: 'Votos de la palabra principal', key: 'palabraVotos', width: 28 },
+      { header: 'Comentarios', key: 'comentarios', width: 16 },
+      { header: 'Comentario destacado', key: 'destacado', width: 60 },
+      { header: 'Todas las palabras y votos', key: 'palabrasDetalle', width: 48 },
+      { header: 'Todos los comentarios', key: 'comentariosDetalle', width: 72 }
+    ];
+    reporte.forEach((p) => wsResumen.addRow({
+      modulo: p.tipo === 'actual' ? 'Actuales' : 'Históricos', nombre: p.nombre,
+      estrellas: p.promedioEstrellas === null ? null : Number(p.promedioEstrellas.toFixed(2)),
+      votos: p.cantidadValoraciones,
+      ranking: p.promedioRanking === null ? null : Number(p.promedioRanking.toFixed(2)),
+      rankings: p.cantidadRankings, palabra: p.palabrasOrdenadas[0]?.[1] > 0 ? p.palabrasOrdenadas[0][0] : 'Sin votos',
+      palabraVotos: p.palabrasOrdenadas[0]?.[1] || 0, comentarios: p.comentarios.length,
+      destacado: p.comentarioDestacado?.comentario || 'Sin comentarios escritos',
+      palabrasDetalle: p.palabrasOrdenadas.map(([palabra, votos]) => `${palabra}: ${votos}`).join('\n'),
+      comentariosDetalle: p.comentarios.map((item) => `${item.visitante || 'Visitante anónimo'} · ${item.fecha || ''}${p.comentarioDestacado?.id === item.id ? ' · DESTACADO' : ''}\n${item.comentario || 'Sin comentario escrito'}`).join('\n\n') || 'Sin comentarios'
+    }));
+    estiloEncabezado(wsResumen);
+    ['destacado', 'palabrasDetalle', 'comentariosDetalle'].forEach((columna) => {
+      wsResumen.getColumn(columna).alignment = { wrapText: true, vertical: 'top' };
+    });
+    wsResumen.eachRow((row, rowNumber) => { if (rowNumber > 1 && rowNumber % 2 === 0) row.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F6F8' } }; });
+
+    const wsPalabras = workbook.addWorksheet('Palabras');
+    wsPalabras.columns = [
+      { header: 'Módulo', key: 'modulo', width: 18 }, { header: 'Personaje', key: 'personaje', width: 38 },
+      { header: 'Palabra', key: 'palabra', width: 32 }, { header: 'Votos', key: 'votos', width: 14 }
+    ];
+    reporte.forEach((p) => p.palabrasOrdenadas.forEach(([palabra, votos]) => wsPalabras.addRow({
+      modulo: p.tipo === 'actual' ? 'Actuales' : 'Históricos', personaje: p.nombre, palabra, votos
+    })));
+    estiloEncabezado(wsPalabras);
+
+    const wsComentarios = workbook.addWorksheet('Comentarios');
+    wsComentarios.columns = [
+      { header: 'Módulo', key: 'modulo', width: 18 }, { header: 'Personaje', key: 'personaje', width: 34 },
+      { header: 'Visitante', key: 'visitante', width: 24 }, { header: 'Fecha', key: 'fecha', width: 24 },
+      { header: 'Estrellas', key: 'estrellas', width: 13 }, { header: 'Palabras elegidas', key: 'palabras', width: 42 },
+      { header: 'Comentario', key: 'comentario', width: 64 }, { header: 'Destacado', key: 'destacado', width: 14 }
+    ];
+    reporte.forEach((p) => p.comentarios.forEach((item) => wsComentarios.addRow({
+      modulo: p.tipo === 'actual' ? 'Actuales' : 'Históricos', personaje: p.nombre,
+      visitante: item.visitante, fecha: item.fecha, estrellas: item.estrellas,
+      palabras: (item.palabras || []).join(', '), comentario: item.comentario || '',
+      destacado: p.comentarioDestacado?.id === item.id ? 'Sí' : ''
+    })));
+    estiloEncabezado(wsComentarios);
+    wsComentarios.getColumn('comentario').alignment = { wrapText: true, vertical: 'top' };
+
+    const wsOrden = workbook.addWorksheet('Orden promedio');
+    wsOrden.columns = [
+      { header: 'Módulo', key: 'modulo', width: 22 }, { header: 'Puesto promedio', key: 'promedio', width: 20 },
+      { header: 'Personaje para gráfico', key: 'etiqueta', width: 44 }, { header: 'Personaje', key: 'personaje', width: 38 },
+      { header: 'Rankings recibidos', key: 'rankings', width: 20 }
+    ];
+    ['actual', 'historico'].forEach((tipo) => {
+      reporte.filter((p) => p.tipo === tipo && p.promedioRanking !== null)
+        .sort((a, b) => a.promedioRanking - b.promedioRanking)
+        .forEach((p, index) => wsOrden.addRow({
+          modulo: tipo === 'actual' ? 'Personajes actuales' : 'Personajes históricos',
+          promedio: Number(p.promedioRanking.toFixed(2)),
+          etiqueta: `${tipo === 'actual' ? 'Actuales' : 'Históricos'} · #${index + 1} ${p.nombre}`,
+          personaje: p.nombre, rankings: p.cantidadRankings
+        }));
+    });
+    estiloEncabezado(wsOrden);
+
+    const wsDatosGraficos = workbook.addWorksheet('Datos gráficos');
+    wsDatosGraficos.columns = [
+      { header: 'Actuales · personaje', key: 'nombreActual', width: 36 },
+      { header: 'Actuales · promedio estrellas', key: 'estrellasActual', width: 28 },
+      { header: 'Históricos · personaje', key: 'nombreHistorico', width: 36 },
+      { header: 'Históricos · promedio estrellas', key: 'estrellasHistorico', width: 30 },
+      { header: 'Actuales · personaje (ranking)', key: 'nombreRankingActual', width: 42 },
+      { header: 'Actuales · puesto promedio', key: 'rankingActual', width: 26 },
+      { header: 'Históricos · personaje (ranking)', key: 'nombreRankingHistorico', width: 44 },
+      { header: 'Históricos · puesto promedio', key: 'rankingHistorico', width: 28 }
+    ];
+    const personajesActualesReporte = reporte.filter((p) => p.tipo === 'actual');
+    const personajesHistoricosReporte = reporte.filter((p) => p.tipo !== 'actual');
+    const porEstrellas = (lista) => [...lista].sort((a, b) => (b.promedioEstrellas ?? -1) - (a.promedioEstrellas ?? -1));
+    const porPuesto = (lista) => [...lista].sort((a, b) => (a.promedioRanking ?? Infinity) - (b.promedioRanking ?? Infinity));
+    const graficosPorModulo = {
+      actualEstrellas: porEstrellas(personajesActualesReporte),
+      historicoEstrellas: porEstrellas(personajesHistoricosReporte),
+      actualRanking: porPuesto(personajesActualesReporte),
+      historicoRanking: porPuesto(personajesHistoricosReporte)
+    };
+    const filasDatosGraficos = Math.max(1, ...Object.values(graficosPorModulo).map((items) => items.length));
+    for (let index = 0; index < filasDatosGraficos; index += 1) {
+      const actualEstrellas = graficosPorModulo.actualEstrellas[index];
+      const historicoEstrellas = graficosPorModulo.historicoEstrellas[index];
+      const actualRanking = graficosPorModulo.actualRanking[index];
+      const historicoRanking = graficosPorModulo.historicoRanking[index];
+      wsDatosGraficos.addRow({
+        nombreActual: actualEstrellas?.nombre || '', estrellasActual: actualEstrellas?.promedioEstrellas,
+        nombreHistorico: historicoEstrellas?.nombre || '', estrellasHistorico: historicoEstrellas?.promedioEstrellas,
+        nombreRankingActual: actualRanking?.nombre || '', rankingActual: actualRanking?.promedioRanking,
+        nombreRankingHistorico: historicoRanking?.nombre || '', rankingHistorico: historicoRanking?.promedioRanking
+      });
+    }
+    estiloEncabezado(wsDatosGraficos);
+
+    const rawBuffer = await workbook.xlsx.writeBuffer();
+    const zip = await JSZip.loadAsync(rawBuffer);
+    const totalFilas = filasDatosGraficos + 1;
+    const crearGrafico = (titulo, columnaNombre, columnaValor, color, id, escalaEstrellas = false) => `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><c:chart><c:title><c:tx><c:rich><a:bodyPr/><a:lstStyle/><a:p><a:r><a:t>${titulo}</a:t></a:r></a:p></c:rich></c:tx></c:title><c:plotArea><c:layout/><c:barChart><c:barDir val="bar"/><c:grouping val="clustered"/><c:gapWidth val="55"/><c:ser><c:idx val="${id}"/><c:order val="${id}"/><c:tx><c:strRef><c:f>'Datos gráficos'!$${columnaValor}$1</c:f></c:strRef></c:tx><c:spPr><a:solidFill><a:srgbClr val="${color}"/></a:solidFill></c:spPr><c:dLbls><c:numFmt formatCode="0.00" sourceLinked="0"/><c:showVal val="1"/></c:dLbls><c:cat><c:strRef><c:f>'Datos gráficos'!$${columnaNombre}$2:$${columnaNombre}$${totalFilas}</c:f></c:strRef></c:cat><c:val><c:numRef><c:f>'Datos gráficos'!$${columnaValor}$2:$${columnaValor}$${totalFilas}</c:f></c:numRef></c:val></c:ser><c:axId val="${100 + id}"/><c:axId val="${200 + id}"/></c:barChart><c:catAx><c:axId val="${100 + id}"/><c:scaling><c:orientation val="maxMin"/></c:scaling><c:axPos val="l"/><c:crossAx val="${200 + id}"/></c:catAx><c:valAx><c:axId val="${200 + id}"/><c:scaling><c:orientation val="minMax"/><c:min val="0"/>${escalaEstrellas ? '<c:max val="5"/>' : ''}</c:scaling><c:axPos val="b"/><c:crossAx val="${100 + id}"/></c:valAx></c:plotArea></c:chart></c:chartSpace>`;
+    const anchor = (id, col, row) => `<xdr:twoCellAnchor><xdr:from><xdr:col>${col}</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>${row}</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from><xdr:to><xdr:col>${col + 7}</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>${row + 18}</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to><xdr:graphicFrame macro=""><xdr:nvGraphicFramePr><xdr:cNvPr id="${id + 1}" name="ReporteGrafico${id + 1}"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart"><c:chart xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" r:id="rId${id}"/></a:graphicData></a:graphic></xdr:graphicFrame><xdr:clientData/></xdr:twoCellAnchor>`;
+    const graficos = [
+      crearGrafico('Valoración promedio · personajes actuales (0 a 5)', 'A', 'B', '168AAD', 0, true),
+      crearGrafico('Valoración promedio · personajes históricos (0 a 5)', 'C', 'D', '1B998B', 1, true),
+      crearGrafico('Puesto promedio · personajes actuales (menor es mejor)', 'E', 'F', 'F4A261', 2),
+      crearGrafico('Puesto promedio · personajes históricos (menor es mejor)', 'G', 'H', '457B9D', 3)
+    ];
+    graficos.forEach((grafico, index) => zip.file(`xl/charts/chart${index + 1}.xml`, grafico));
+    zip.file('xl/drawings/drawing1.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">${anchor(0, 0, 3)}${anchor(1, 9, 3)}${anchor(2, 0, 22)}${anchor(3, 9, 22)}</xdr:wsDr>`);
+    const chartRels = graficos.map((_, index) => `<Relationship Id="rId${index}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart" Target="../charts/chart${index + 1}.xml"/>`).join('');
+    zip.file('xl/drawings/_rels/drawing1.xml.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${chartRels}</Relationships>`);
+    let sheetXml = await zip.file('xl/worksheets/sheet1.xml').async('string');
+    sheetXml = sheetXml.replace('</worksheet>', '<drawing r:id="rIdChart"/></worksheet>');
+    zip.file('xl/worksheets/sheet1.xml', sheetXml);
+    zip.file('xl/worksheets/_rels/sheet1.xml.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdChart" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing1.xml"/></Relationships>`);
+    let types = await zip.file('[Content_Types].xml').async('string');
+    types = types.replace('</Types>', `${graficos.map((_, index) => `<Override PartName="/xl/charts/chart${index + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.drawingml.chart+xml"/>`).join('')}<Override PartName="/xl/drawings/drawing1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/></Types>`);
+    zip.file('[Content_Types].xml', types);
+    const blob = await zip.generateAsync({ type: 'blob' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `Reporte_${evento.nombre.replace(/[^a-z0-9_-]/gi, '_')}.xlsx`;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const imprimirReporteEvento = () => {
+    const reporteOriginal = document.getElementById('reporte-evento-imprimible');
+    if (!reporteOriginal) return;
+    const reporteClonado = reporteOriginal.cloneNode(true);
+    reporteClonado.id = 'reporte-evento-pdf-clon';
+    document.body.appendChild(reporteClonado);
+    document.body.classList.add('imprimiendo-reporte-evento');
+    const limpiar = () => {
+      document.body.classList.remove('imprimiendo-reporte-evento');
+      reporteClonado.remove();
+      window.removeEventListener('afterprint', limpiar);
+    };
+    window.addEventListener('afterprint', limpiar);
+    window.print();
+    window.setTimeout(limpiar, 60000);
+  };
+
   const exportarExcelConGrafico = async () => {
     const metricas = calcularMetricas();
     const workbook = new ExcelJS.Workbook();
@@ -848,7 +1199,6 @@ export default function App() {
     zip.file('xl/charts/chart1.xml', chartXml);
     zip.file('xl/drawings/drawing1.xml', drawingXml);
     zip.file('xl/drawings/_rels/drawing1.xml.rels', drawingRelsXml);
-
     let sheet1Xml = await zip.file('xl/worksheets/sheet1.xml').async('string');
     if (!sheet1Xml.includes('<drawing')) {
       sheet1Xml = sheet1Xml.replace('</worksheet>', '<drawing r:id="rIdChart"/></worksheet>');
@@ -1333,6 +1683,29 @@ export default function App() {
           )}
 
           {/* PESTAÑA 3: MÉTRICAS Y EXPORTACIÓN EXCEL (SOLO ADMIN) */}
+          {tabAdmin === 'historial' && rolGestion === 'admin' && (() => {
+            const eventoSeleccionado = historialEventos.find((evento) => evento.id === reporteEventoId);
+            const reporteSeleccionado = calcularReporteEvento(eventoSeleccionado);
+            return (
+              <div className="mt-6 space-y-5">
+                <div><h2 className="text-xl font-bold text-stone-900">Historial y reportes por evento</h2><p className="mt-1 text-sm text-stone-600">Selecciona una ronda cerrada para consultar sus resultados.</p></div>
+                {historialEventos.length === 0 ? <div className="rounded-2xl border bg-white p-8 text-center text-stone-600">Todavía no hay eventos cerrados.</div> : (
+                  <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{historialEventos.map((evento) => <button key={evento.id} onClick={() => setReporteEventoId(evento.id)} className={`rounded-2xl border p-4 text-left shadow-sm transition hover:shadow-md ${evento.id === reporteEventoId ? 'border-sky-700 bg-sky-50 ring-2 ring-sky-700/15' : 'border-stone-200 bg-white'}`}><span className="text-[10px] font-bold uppercase text-sky-800">Evento cerrado</span><h3 className="mt-1 font-bold text-stone-900">{evento.nombre}</h3><p className="mt-1 text-xs text-stone-500">{new Date(evento.inicio).toLocaleString('es-AR')} · por {evento.responsable}</p><p className="mt-3 text-xs font-semibold text-stone-600">{evento.interacciones?.length || 0} valoraciones · {evento.rankings?.length || 0} rankings</p><span className="mt-3 inline-flex rounded-lg bg-sky-800 px-3 py-1.5 text-xs font-bold text-white">Ver reporte</span></button>)}</div>
+                )}
+                {eventoSeleccionado && <button onClick={imprimirReporteEvento} className="no-print inline-flex items-center gap-2 rounded-xl bg-sky-800 px-4 py-3 text-sm font-bold text-white shadow transition hover:bg-sky-900"><Download className="h-4 w-4" />Exportar reporte en PDF</button>}
+                {eventoSeleccionado && <div id="reporte-evento-imprimible" className="space-y-5">
+                  <div className="flex flex-col gap-3 rounded-2xl bg-[#173a56] p-5 text-white sm:flex-row sm:items-center sm:justify-between"><div><p className="text-xs font-bold uppercase tracking-wider text-sky-200">Reporte del evento</p><h3 className="mt-1 text-xl font-extrabold">{eventoSeleccionado.nombre}</h3><p className="mt-1 text-xs text-sky-100/80">{new Date(eventoSeleccionado.inicio).toLocaleString('es-AR')} — {eventoSeleccionado.cierre ? new Date(eventoSeleccionado.cierre).toLocaleString('es-AR') : 'sin cierre'}</p></div><button onClick={() => exportarReporteEvento(eventoSeleccionado)} className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-500 px-4 py-3 text-sm font-bold text-white hover:bg-emerald-600"><Download className="h-4 w-4" />Exportar Excel con gráficos</button></div>
+                  <div className="grid gap-4 lg:grid-cols-2">{[['actual', 'Ranking promedio · Personajes actuales'], ['historico', 'Ranking promedio · Personajes históricos']].map(([tipo, titulo]) => {
+                    const ordenPromedio = reporteSeleccionado.filter((p) => p.tipo === tipo && p.promedioRanking !== null).sort((a, b) => a.promedioRanking - b.promedioRanking);
+                    return <section key={tipo} className="rounded-2xl border border-stone-200 bg-white p-4 shadow-sm"><h3 className="mb-3 font-bold text-stone-900">{titulo}</h3>{ordenPromedio.length ? <ol className="space-y-2">{ordenPromedio.map((p, index) => <li key={p.id} className="flex items-center gap-3 rounded-xl bg-[#f1f6f8] p-3"><span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-sky-800 text-sm font-extrabold text-white">{index + 1}</span><span className="min-w-0 flex-1 text-sm font-semibold text-stone-800">{p.nombre}</span><span className="text-xs font-bold text-sky-900">Puesto promedio {p.promedioRanking.toFixed(2)}</span></li>)}</ol> : <p className="text-sm text-stone-500">Aún no hay rankings de este módulo.</p>}</section>;
+                  })}</div>
+                  {['historico', 'actual'].map((tipo) => <section key={tipo} className="space-y-3"><h3 className="text-lg font-extrabold text-stone-900">{tipo === 'actual' ? 'Personajes actuales' : 'Personajes históricos'}</h3>{reporteSeleccionado.filter((p) => p.tipo === tipo).map((p) => <article key={p.id} className="overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm"><h4 className="border-b border-stone-200 bg-white px-4 py-3 text-base font-extrabold text-[#173a56]">{p.nombre}</h4><div className="grid gap-3 bg-[#f1f6f8] p-4 sm:grid-cols-3"><div><p className="text-[10px] font-bold uppercase text-stone-500">Valoración promedio</p><p className="text-lg font-extrabold text-sky-900">{p.promedioEstrellas === null ? 'Sin valoraciones' : `${p.promedioEstrellas.toFixed(2)} / 5`}</p><p className="text-xs text-stone-500">{p.cantidadValoraciones} valoraciones</p></div><div><p className="text-[10px] font-bold uppercase text-stone-500">Promedio de ranking</p><p className="text-lg font-extrabold text-sky-900">{p.promedioRanking === null ? 'Sin rankings' : `Puesto #${p.promedioRanking.toFixed(2)}`}</p><p className="text-xs text-stone-500">{p.cantidadRankings} rankings</p></div><div><p className="text-[10px] font-bold uppercase text-stone-500">Palabra más votada</p><p className="text-lg font-extrabold text-sky-900">{p.palabrasOrdenadas[0]?.[1] ? p.palabrasOrdenadas[0][0] : 'Sin votos'}</p><p className="text-xs text-stone-500">{p.palabrasOrdenadas[0]?.[1] || 0} selecciones</p></div></div>
+                    <div className="grid gap-4 p-4 lg:grid-cols-2"><div><h4 className="mb-2 text-sm font-bold text-stone-800">Todas las palabras obtenidas</h4><div className="flex flex-wrap gap-2">{p.palabrasOrdenadas.map(([palabra, votos]) => <span key={palabra} className={`rounded-full border px-3 py-1 text-xs font-semibold ${votos > 0 ? 'border-sky-200 bg-sky-50 text-sky-900' : 'border-stone-200 bg-stone-50 text-stone-500'}`}>{palabra} · {votos}</span>)}</div></div><div><h4 className="mb-2 text-sm font-bold text-stone-800">Comentarios ({p.comentarios.length})</h4><div className="max-h-64 space-y-2 overflow-y-auto">{p.comentarios.length ? p.comentarios.map((item) => <div key={item.id} className={`rounded-xl border p-3 text-sm ${p.comentarioDestacado?.id === item.id ? 'border-amber-300 bg-amber-50' : 'border-stone-100 bg-stone-50'}`}><p className="font-semibold text-stone-800">{item.visitante || 'Visitante anónimo'}{p.comentarioDestacado?.id === item.id && <span className="ml-2 text-[10px] font-bold uppercase text-amber-800">Destacado</span>}</p><p className="mt-1 whitespace-pre-wrap text-stone-700">{item.comentario || 'Sin comentario escrito'}</p><p className="mt-1 text-[10px] text-stone-400">{item.fecha}</p></div>) : <p className="text-xs text-stone-500">No se recibieron comentarios.</p>}</div><p className="mt-2 text-[10px] text-stone-400">Comentario destacado: escrito más desarrollado, según cantidad de palabras.</p></div></div></article>)}</section>)}
+                </div>}
+              </div>
+            );
+          })()}
+
           {tabAdmin === 'metricas' && rolGestion === 'admin' && (
             <div className="mt-6 space-y-6">
               <div className="bg-white p-5 rounded-2xl shadow-sm border border-stone-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -1756,8 +2129,8 @@ export default function App() {
           <nav aria-label="Módulos de la muestra" className="mb-5 flex flex-wrap justify-center gap-2">
             <button onClick={volverAlInicio} className={`rounded-full px-3 py-2 text-xs font-bold transition ${pantalla === 'qr' ? 'bg-[#173a56] text-white' : 'border border-stone-200 bg-white text-stone-700'}`}>Inicio</button>
             <button onClick={() => setPantalla('video')} className={`rounded-full px-3 py-2 text-xs font-bold transition ${pantalla === 'video' ? 'bg-[#173a56] text-white' : 'border border-stone-200 bg-white text-stone-700'}`}>Introducción</button>
-            <button onClick={() => setPantalla('galeria')} className={`rounded-full px-3 py-2 text-xs font-bold transition ${pantalla === 'galeria' ? 'bg-sky-800 text-white' : 'border border-stone-200 bg-white text-stone-700'}`}>Personajes históricos</button>
-            <button onClick={() => setPantalla('galeriaActual')} className={`rounded-full px-3 py-2 text-xs font-bold transition ${pantalla === 'galeriaActual' ? 'bg-emerald-700 text-white' : 'border border-stone-200 bg-white text-stone-700'}`}>Personajes actuales</button>
+            <button onClick={() => ingresarModulo('historico')} className={`rounded-full px-3 py-2 text-xs font-bold transition ${pantalla === 'galeria' ? 'bg-sky-800 text-white' : 'border border-stone-200 bg-white text-stone-700'}`}>Personajes históricos</button>
+            <button onClick={() => ingresarModulo('actual')} className={`rounded-full px-3 py-2 text-xs font-bold transition ${pantalla === 'galeriaActual' ? 'bg-emerald-700 text-white' : 'border border-stone-200 bg-white text-stone-700'}`}>Personajes actuales</button>
           </nav>
         )}
 
@@ -1789,11 +2162,18 @@ export default function App() {
                 title="Iniciar recorrido"
               >
                 <div className="rounded-[32px] border-2 border-dashed border-sky-800/30 bg-white p-5 shadow-inner transition group-hover:scale-[1.02]">
-                  <img
-                    src={`https://api.qrserver.com/v1/create-qr-code/?size=260x260&margin=12&data=${encodeURIComponent(URL_PUBLICA_APP)}`}
-                    alt="Código QR para acceder a la muestra"
-                    className="h-52 w-52 rounded-2xl bg-white sm:h-60 sm:w-60"
-                  />
+                  {!qrInicioNoDisponible ? (
+                    <img
+                      src={`https://api.qrserver.com/v1/create-qr-code/?size=260x260&margin=12&data=${encodeURIComponent(URL_PUBLICA_APP)}`}
+                      onError={() => setQrInicioNoDisponible(true)}
+                      alt="Código QR para acceder a la muestra"
+                      className="h-52 w-52 rounded-2xl bg-white sm:h-60 sm:w-60"
+                    />
+                  ) : (
+                    <div role="status" className="flex h-52 w-52 items-center justify-center rounded-2xl bg-stone-50 px-5 text-center text-xs font-semibold text-stone-500 sm:h-60 sm:w-60">
+                      El QR no está disponible ahora. Usa “Comenzar recorrido” en este dispositivo.
+                    </div>
+                  )}
                   <span className="mt-3 block text-xs font-bold uppercase tracking-wider text-sky-900">
                     Escanea para ingresar
                   </span>
@@ -1993,10 +2373,13 @@ export default function App() {
               <div className="max-w-lg mx-auto">
                 <button
                   onClick={iniciarRankingFinal}
+                  disabled={!modulosVisitados.includes('historico')}
                   className="w-full bg-[#173a56] hover:bg-stone-800 text-sky-50 font-bold py-3.5 px-4 rounded-2xl shadow-lg flex items-center justify-center gap-2 transition"
                 >
                   <Award className="w-5 h-5 text-sky-400" />
-                  Finalizar y Ordenar por Relevancia
+                  {modulosVisitados.includes('historico')
+                    ? 'Ordenar personajes históricos por relevancia'
+                    : 'Recorre todos los perfiles para continuar'}
                 </button>
               </div>
             </div>
@@ -2057,6 +2440,7 @@ export default function App() {
               <div className="mx-auto max-w-lg">
                 <button
                   onClick={iniciarRankingFinal}
+                  disabled={!modulosVisitados.includes('actual') || !rankingHistoricoConfirmado}
                   className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[#173a56] px-4 py-3.5 font-bold text-sky-50 shadow-lg transition hover:bg-stone-800"
                 >
                   <Award className="h-5 w-5 text-sky-400" />
@@ -2142,7 +2526,7 @@ export default function App() {
             </article>
 
             {/* FORMULARIO DE CALIFICACIÓN, PALABRAS RELACIONADAS Y COMENTARIO */}
-            <form
+            {!mostrarResumenValoracion ? <form
               onSubmit={enviarInteraccion}
               className="bg-white rounded-3xl p-5 shadow-md border border-sky-900/15 space-y-4"
             >
@@ -2155,12 +2539,22 @@ export default function App() {
                 <span className="text-xs font-semibold text-stone-600 block mb-1.5">
                   Calificación:
                 </span>
+                <button
+                  type="button"
+                  onClick={() => setCalificacion(0)}
+                  aria-pressed={calificacion === 0}
+                  className={`mb-2 rounded-full border px-3 py-1.5 text-xs font-bold transition ${calificacion === 0 ? 'border-sky-800 bg-sky-800 text-white' : 'border-stone-300 bg-white text-stone-700 hover:bg-stone-100'}`}
+                >
+                  0 estrellas
+                </button>
                 <div className="flex gap-2">
                   {[1, 2, 3, 4, 5].map((num) => (
                     <button
                       type="button"
                       key={num}
                       onClick={() => setCalificacion(num)}
+                      aria-label={`Calificar con ${num} ${num === 1 ? 'estrella' : 'estrellas'}`}
+                      aria-pressed={calificacion === num}
                       className="p-1 focus:outline-none"
                     >
                       <Star
@@ -2182,7 +2576,7 @@ export default function App() {
                   Señala palabras relacionadas con este personaje:
                 </span>
                 <div className="flex flex-wrap gap-2">
-                  {personajeSeleccionado.palabras.map((palabra) => {
+                  {(personajeSeleccionado.palabras || []).map((palabra) => {
                     const activa = palabrasSeleccionadas.includes(palabra);
                     return (
                       <button
@@ -2200,6 +2594,50 @@ export default function App() {
                       </button>
                     );
                   })}
+                </div>
+                {palabrasSeleccionadas
+                  .filter((palabra) => !(personajeSeleccionado.palabras || []).includes(palabra))
+                  .map((palabra) => (
+                    <button
+                      type="button"
+                      key={`personalizada-${palabra}`}
+                      onClick={() => togglePalabra(palabra)}
+                      className="mt-2 mr-2 rounded-full border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-900"
+                      aria-label={`Quitar palabra personalizada ${palabra}`}
+                    >
+                      Tu palabra: {palabra} ×
+                    </button>
+                  ))}
+                <div className="mt-3">
+                  <label htmlFor="palabra-personalizada" className="mb-1.5 block text-xs font-semibold text-stone-600">
+                    Agrega una palabra propia que también represente al personaje:
+                  </label>
+                  <div className="flex gap-2">
+                    <input
+                      id="palabra-personalizada"
+                      type="text"
+                      maxLength={35}
+                      value={palabraPersonalizadaInput}
+                      onChange={(event) => setPalabraPersonalizadaInput(event.target.value)}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter') {
+                          event.preventDefault();
+                          agregarPalabraPersonalizada();
+                        }
+                      }}
+                      placeholder="Escribe una palabra"
+                      className="min-w-0 flex-1 rounded-xl border border-stone-300 px-3 py-2 text-sm focus:border-sky-800 focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={agregarPalabraPersonalizada}
+                      disabled={!palabraPersonalizadaInput.trim() || palabrasSeleccionadas.some((palabra) => !(personajeSeleccionado.palabras || []).includes(palabra))}
+                      className="rounded-xl bg-sky-800 px-3 py-2 text-xs font-bold text-white transition hover:bg-sky-900 disabled:cursor-not-allowed disabled:bg-stone-300"
+                    >
+                      Agregar
+                    </button>
+                  </div>
+                  <p className="mt-1 text-[10px] text-stone-500">Puedes aportar una palabra adicional por cada valoración.</p>
                 </div>
               </div>
 
@@ -2221,9 +2659,24 @@ export default function App() {
                 type="submit"
                 className="w-full bg-sky-800 hover:bg-sky-900 text-white font-bold py-3 rounded-2xl shadow transition"
               >
-                Publicar Valoración
+                Revisar valoración
               </button>
-            </form>
+            </form> : (
+              <section className="rounded-3xl border border-sky-900/15 bg-white p-5 shadow-md space-y-4" aria-live="polite">
+                <h3 className="text-lg font-extrabold text-stone-900">Revisa tu valoración</h3>
+                <p className="text-sm text-stone-600">Confirma que todo esté bien. Tu aporte se enviará después de confirmar.</p>
+                <div className="rounded-2xl bg-[#f1f6f8] p-4 space-y-2 text-sm text-stone-800">
+                  <p><strong>Personaje:</strong> {personajeSeleccionado.nombre}</p>
+                  <p><strong>Calificación:</strong> {calificacion === 0 ? '0 estrellas' : `${'★'.repeat(calificacion)}${'☆'.repeat(5 - calificacion)} (${calificacion}/5)`}</p>
+                  <p><strong>Palabras:</strong> {palabrasSeleccionadas.length ? palabrasSeleccionadas.join(', ') : 'Sin palabras seleccionadas'}</p>
+                  <p><strong>Comentario:</strong> {comentario.trim() || 'Sin comentario'}</p>
+                </div>
+                <div className="flex flex-col gap-2 sm:flex-row">
+                  <button type="button" onClick={() => setMostrarResumenValoracion(false)} className="flex-1 rounded-2xl border border-stone-300 py-3 font-bold text-stone-700">Volver y editar</button>
+                  <button type="button" onClick={confirmarInteraccion} className="flex-1 rounded-2xl bg-sky-800 py-3 font-bold text-white">Confirmar y enviar</button>
+                </div>
+              </section>
+            )}
           </div>
         )}
 
@@ -2360,10 +2813,7 @@ export default function App() {
               </div>
             )}
             <button
-              onClick={() => {
-                setVisitante('');
-                setPantalla('qr');
-              }}
+              onClick={volverAlInicio}
               className="w-full bg-[#173a56] text-sky-50 font-bold py-3.5 rounded-2xl"
             >
               Nuevo Visitante (Volver al QR)
@@ -2424,15 +2874,27 @@ export default function App() {
               placeholder="Nombre de usuario"
               className="w-full rounded-xl border border-stone-300 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-sky-700"
             />
-            <input
-              type="password"
-              required
-              autoComplete="current-password"
-              value={claveInput}
-              onChange={(e) => setClaveInput(e.target.value)}
-              placeholder="Contraseña"
-              className="w-full rounded-xl border border-stone-300 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-sky-700"
-            />
+            <div className="relative">
+              <input
+                type={mostrarClaveLogin ? 'text' : 'password'}
+                required
+                autoComplete="current-password"
+                value={claveInput}
+                onChange={(e) => setClaveInput(e.target.value)}
+                placeholder="Contraseña"
+                className="w-full rounded-xl border border-stone-300 px-4 py-2.5 pr-12 text-sm focus:outline-none focus:ring-2 focus:ring-sky-700"
+              />
+              <button
+                type="button"
+                onClick={() => setMostrarClaveLogin((visible) => !visible)}
+                aria-label={mostrarClaveLogin ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                aria-pressed={mostrarClaveLogin}
+                title={mostrarClaveLogin ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                className="absolute inset-y-0 right-2 flex w-9 items-center justify-center rounded-lg text-stone-500 transition hover:bg-stone-100 hover:text-sky-800 focus:outline-none focus:ring-2 focus:ring-sky-700"
+              >
+                {mostrarClaveLogin ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </div>
             {errorClave && <p className="text-xs font-medium text-red-600">{errorClave}</p>}
             <div className="flex justify-end gap-2">
               <button

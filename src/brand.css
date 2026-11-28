@@ -73,6 +73,51 @@ a {
   box-shadow: none;
 }
 
+#reporte-evento-pdf-clon {
+  display: none;
+}
+
+@media print {
+  @page {
+    size: auto;
+    margin: 12mm;
+  }
+
+  body.imprimiendo-reporte-evento {
+    background: #fff !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  body.imprimiendo-reporte-evento #root {
+    display: none !important;
+  }
+
+  body.imprimiendo-reporte-evento #reporte-evento-pdf-clon {
+    display: block !important;
+    width: 100%;
+    padding: 0 !important;
+    color: #1c1917;
+  }
+
+  #reporte-evento-pdf-clon button,
+  #reporte-evento-pdf-clon .no-print {
+    display: none !important;
+  }
+
+  #reporte-evento-pdf-clon article {
+    break-inside: avoid;
+    page-break-inside: avoid;
+    box-shadow: none !important;
+  }
+
+  #reporte-evento-pdf-clon .max-h-64,
+  #reporte-evento-pdf-clon .overflow-y-auto {
+    max-height: none !important;
+    overflow: visible !important;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     scroll-behavior: auto !important;
