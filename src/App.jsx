@@ -398,12 +398,9 @@ export default function App() {
   };
 
   const ingresarModulo = (tipo) => {
-    const historicosCompletos = personajesHistoricosActivos.every((p) => personajesVistos.includes(p.id));
-    if (tipo === 'actual' && (!historicosCompletos || !rankingHistoricoConfirmado)) {
+    if (tipo === 'actual' && !rankingHistoricoConfirmado) {
       setPantalla('galeria');
-      alert(historicosCompletos
-        ? 'Primero completa el ranking de personajes históricos.'
-        : 'Primero debes recorrer todos los perfiles del módulo de personajes históricos.');
+      alert('Primero completa el ranking de personajes históricos.');
       return;
     }
 
@@ -552,16 +549,12 @@ export default function App() {
 
   const iniciarRankingFinal = () => {
     const esRankingActual = pantalla === 'galeriaActual';
-    const moduloRequeridoCompleto = esRankingActual
-      ? modulosVisitados.includes('actual')
-      : modulosVisitados.includes('historico');
-    if (!moduloRequeridoCompleto || (esRankingActual && !rankingHistoricoConfirmado)) {
-      alert(esRankingActual
-        ? 'Completa primero el recorrido y el ranking histórico.'
-        : 'Recorre todos los perfiles históricos antes de ordenarlos.');
-      setPantalla(esRankingActual && rankingHistoricoConfirmado ? 'galeriaActual' : 'galeria');
+    if (esRankingActual && !rankingHistoricoConfirmado) {
+      alert('Completa primero el ranking histórico.');
+      setPantalla('galeria');
       return;
     }
+    marcarModuloVisitado(esRankingActual ? 'actual' : 'historico');
     const personajesRanking = esRankingActual
       ? personajesActualesActivos
       : personajesHistoricosActivos;
@@ -2511,13 +2504,12 @@ export default function App() {
               <div className="max-w-lg mx-auto">
                 <button
                   onClick={iniciarRankingFinal}
-                  disabled={!modulosVisitados.includes('historico')}
                   className="w-full bg-[#173a56] hover:bg-stone-800 text-sky-50 font-bold py-3.5 px-4 rounded-2xl shadow-lg flex items-center justify-center gap-2 transition"
                 >
                   <Award className="w-5 h-5 text-sky-400" />
                   {modulosVisitados.includes('historico')
                     ? 'Ordenar personajes históricos por relevancia'
-                    : 'Recorre todos los perfiles para continuar'}
+                    : 'Saltar perfiles y ordenar personajes históricos'}
                 </button>
               </div>
             </div>
@@ -2578,11 +2570,13 @@ export default function App() {
               <div className="mx-auto max-w-lg">
                 <button
                   onClick={iniciarRankingFinal}
-                  disabled={!modulosVisitados.includes('actual') || !rankingHistoricoConfirmado}
+                  disabled={!rankingHistoricoConfirmado}
                   className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[#173a56] px-4 py-3.5 font-bold text-sky-50 shadow-lg transition hover:bg-stone-800"
                 >
                   <Award className="h-5 w-5 text-sky-400" />
-                  Finalizar y ordenar por relevancia
+                  {modulosVisitados.includes('actual')
+                    ? 'Finalizar y ordenar por relevancia'
+                    : 'Saltar perfiles y ordenar personajes actuales'}
                 </button>
               </div>
             </div>
