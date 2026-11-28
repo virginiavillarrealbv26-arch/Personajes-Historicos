@@ -16,8 +16,10 @@ const URL_PUBLICA_APP = 'https://personajeshistoricos.vercel.app/';
 const guardarEnAlmacenamientoLocal = (clave, valor) => {
   try {
     localStorage.setItem(clave, valor);
+    return true;
   } catch (error) {
     console.error(`No se pudo guardar ${clave} en el almacenamiento local.`, error);
+    return false;
   }
 };
 
@@ -645,7 +647,15 @@ export default function App() {
       rankings: rankings.map((item) => ({ ...item, ordenIds: [...(item.ordenIds || [])] }))
     };
 
-    setHistorialEventos((actuales) => [eventoCerrado, ...actuales]);
+    // Guardar antes de limpiar la ronda: si el navegador no puede persistir el
+    // reporte (por ejemplo, por falta de espacio), dejamos el evento activo.
+    const historialActualizado = [eventoCerrado, ...historialEventos];
+    if (!guardarEnAlmacenamientoLocal('bv_historial_eventos_v1', JSON.stringify(historialActualizado))) {
+      alert('No se pudo guardar el evento en este dispositivo. Libera espacio del navegador e inténtalo de nuevo.');
+      return;
+    }
+
+    setHistorialEventos(historialActualizado);
     setInteracciones([]);
     setRankings([]);
     setParticipacionActiva(false);
