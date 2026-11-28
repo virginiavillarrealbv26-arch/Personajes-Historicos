@@ -33,8 +33,9 @@ const requestSupabase = async (path, options = {}) => {
     const detail = await response.text();
     throw new Error(`Supabase respondió ${response.status}: ${detail}`);
   }
-  if (response.status === 204) return null;
-  return response.json();
+  const responseBody = await response.text();
+  if (!responseBody) return null;
+  return JSON.parse(responseBody);
 };
 
 const leerEstado = async () => {
